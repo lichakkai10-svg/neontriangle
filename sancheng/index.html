@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>三城風雲：港澳台開放世界</title>
+  <link rel="stylesheet" href="./styles/style.css" />
+  <!--
+    Three.js 載入方式（二選一）：
+    1) 本倉庫內建 vendor（預設，離線可用）
+    2) CodeSandbox / 獨立部署：改用 CDN，例如
+       "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js"
+  -->
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three@0.186.1/build/three.module.js" } }
+  </script>
+</head>
+<body data-state="boot">
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD 覆蓋層 -->
+  <div id="hud" class="layer">
+    <div id="hud-top">
+      <div id="hud-district">香港 · 九龍</div>
+      <div id="hud-mode">步行</div>
+    </div>
+    <div id="hud-prompt" hidden></div>
+    <div id="hud-speed" hidden><span id="hud-speed-val">0</span> km/h</div>
+    <pre id="debug-panel" hidden></pre>
+  </div>
+
+  <!-- 觸控控制 -->
+  <div id="touch" class="layer" hidden>
+    <div id="joy-zone"><div id="joy-base"><div id="joy-knob"></div></div></div>
+    <div id="touch-buttons">
+      <button class="tbtn" data-action="interact">上/下車</button>
+      <button class="tbtn" data-action="brake">煞車</button>
+      <button class="tbtn small" data-action="pause">⏸</button>
+      <button class="tbtn small" data-action="debug">FPS</button>
+    </div>
+  </div>
+
+  <!-- 狀態畫面 -->
+  <section id="screen-menu" class="screen layer" data-for="menu">
+    <h1>三城風雲</h1>
+    <h2>港 · 澳 · 台 開放世界</h2>
+    <button id="btn-start" class="btn">開始遊戲</button>
+    <p class="hint">WASD／方向鍵 移動 · E 上下車 · Space 煞車 · P 暫停 · F3 除錯</p>
+  </section>
+
+  <section id="screen-pause" class="screen layer" data-for="paused">
+    <h1>暫停</h1>
+    <button id="btn-resume" class="btn">繼續</button>
+    <button id="btn-result" class="btn secondary">測試任務結算</button>
+    <button id="btn-quit" class="btn secondary">回主選單</button>
+  </section>
+
+  <section id="screen-result" class="screen layer" data-for="result">
+    <h1>任務結算</h1>
+    <p id="result-text">（任務系統將於後續階段實作）</p>
+    <button id="btn-result-ok" class="btn">返回主選單</button>
+  </section>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

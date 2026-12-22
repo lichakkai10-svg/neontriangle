@@ -1,0 +1,115 @@
+/* 全螢幕、禁滾動、禁選取、禁雙擊縮放 */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #0b0f1a;
+  color: #fff;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  /* 防止長按選取、長按選單、點擊高亮、雙擊縮放 */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  position: fixed;
+  inset: 0;
+}
+
+#game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+
+.layer { position: fixed; inset: 0; pointer-events: none; }
+.layer button, .layer .interactive { pointer-events: auto; }
+[hidden] { display: none !important; }
+
+/* HUD */
+#hud-top {
+  position: absolute; top: max(12px, env(safe-area-inset-top)); left: 16px;
+  display: flex; gap: 12px; font-size: 14px;
+}
+#hud-top > div {
+  padding: 6px 12px; border-radius: 999px;
+  background: rgba(10, 14, 30, .55); border: 1px solid rgba(0, 255, 220, .35);
+  backdrop-filter: blur(6px);
+}
+#hud-prompt {
+  position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%);
+  padding: 8px 16px; border-radius: 8px; background: rgba(0, 0, 0, .6);
+  border: 1px solid #ffd54a; font-size: 15px;
+}
+#hud-speed {
+  position: absolute; right: 20px; top: max(12px, env(safe-area-inset-top));
+  font-size: 22px; font-weight: 700; text-shadow: 0 0 8px #0ff;
+}
+#debug-panel {
+  position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 8px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #7dffb0;
+  background: rgba(0, 0, 0, .65); border-radius: 6px; white-space: pre;
+}
+
+/* 狀態畫面 */
+.screen {
+  display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: radial-gradient(ellipse at center, rgba(15, 25, 60, .75), rgba(0, 0, 0, .9));
+  text-align: center; padding: 24px;
+}
+body[data-state="menu"]   .screen[data-for="menu"],
+body[data-state="paused"] .screen[data-for="paused"],
+body[data-state="result"] .screen[data-for="result"] { display: flex; pointer-events: auto; }
+
+.screen h1 {
+  margin: 0; font-size: clamp(36px, 9vw, 72px); letter-spacing: .15em;
+  color: #fff; text-shadow: 0 0 18px #0ff, 0 0 36px #f0f;
+}
+.screen h2 { margin: 0; font-weight: 400; letter-spacing: .3em; color: #9fe; }
+.hint { opacity: .65; font-size: 13px; max-width: 90vw; }
+
+.btn {
+  min-width: 200px; padding: 14px 28px; font-size: 18px; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, #ff2d95, #7a2dff); border: 0; border-radius: 10px;
+  box-shadow: 0 0 18px rgba(255, 45, 149, .6);
+}
+.btn.secondary { background: rgba(255, 255, 255, .12); box-shadow: none; border: 1px solid rgba(255,255,255,.3); }
+.btn:active { transform: scale(.97); }
+
+/* 僅在遊玩中顯示 HUD / 觸控 */
+body:not([data-state="playing"]) #hud-prompt,
+body:not([data-state="playing"]) #hud-speed,
+body:not([data-state="playing"]) #hud-top { display: none; }
+body:not([data-state="playing"]) #touch { display: none; }
+
+/* 觸控搖桿與按鈕 */
+#joy-zone { position: absolute; left: 0; bottom: 0; width: 50%; height: 60%; pointer-events: auto; touch-action: none; }
+#joy-base {
+  position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08);
+  display: none;
+}
+#joy-knob {
+  position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+  border-radius: 50%; background: rgba(0,255,220,.5); border: 2px solid #0ff;
+}
+#touch-buttons {
+  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: auto auto; gap: 12px; justify-items: end;
+}
+.tbtn {
+  width: 84px; height: 84px; border-radius: 50%; font-size: 15px; color: #fff;
+  background: rgba(255, 45, 149, .35); border: 2px solid rgba(255, 45, 149, .9);
+  touch-action: none;
+}
+.tbtn.small { width: 52px; height: 52px; font-size: 13px; background: rgba(0,0,0,.4); border-color: rgba(255,255,255,.5); }
+.tbtn.active { background: rgba(255, 45, 149, .8); }
