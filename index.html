@@ -478,6 +478,7 @@ function kwPurgeCollidersNearElbowSpawn() {
 }
 /** rev3：placeCar 後鎖世界位；arcade／resolve 東推即重置 */
 function kwArmElbowSpawnLock(ms) {
+  if (typeof URLQ !== 'undefined' && !URLQ.has('kwaiSideCam')) return null;
   if (typeof kwSpawnElbowGatePose !== 'function') return null;
   const pose = kwSpawnElbowGatePose();
   const bag = (typeof NT !== 'undefined' ? NT : (window.NT = window.NT || {}));
@@ -527,30 +528,33 @@ function kwSnapTractorChaseCam() {
   let yaw = car.heading || 0;
   try { if (typeof state !== 'undefined' && state.camYaw != null) yaw = state.camYaw + (state.yawOffset || 0); } catch (e) { /* */ }
   const sx = Math.sin(yaw), cz = Math.cos(yaw);
-  /* room2-rev7c：側移同 _kwaiSideCam（禁正中擋「戲仿）」） */
-  const side = 18;
+  const useSide = typeof URLQ !== 'undefined' && URLQ.has('kwaiSideCam');
+  const side = useSide ? 18 : 0;
   const px = car.pos.x - sx * back + cz * side;
   const pz = car.pos.z - cz * back - sx * side;
-  let lx = car.pos.x + sx * 18, lz = car.pos.z + cz * 18;
-  try {
-    if (typeof kwSpawnElbowGatePose === 'function') {
-      const pose = kwSpawnElbowGatePose();
-      const hx = (typeof KWAI_GEO !== 'undefined' ? KWAI_GEO.hubX : -1237);
-      const hz = (typeof KWAI_GEO !== 'undefined' ? KWAI_GEO.hubZ : -145);
-      lx = hx + (pose.lookX != null ? pose.lookX : -2);
-      lz = hz + (pose.lookZ != null ? pose.lookZ : -271);
-    }
-  } catch (eL) { /* */ }
+  let lx = car.pos.x + sx * 12, lz = car.pos.z + cz * 12;
+  if (useSide) {
+    try {
+      if (typeof kwSpawnElbowGatePose === 'function') {
+        const pose = kwSpawnElbowGatePose();
+        const hx = (typeof KWAI_GEO !== 'undefined' ? KWAI_GEO.hubX : -1237);
+        const hz = (typeof KWAI_GEO !== 'undefined' ? KWAI_GEO.hubZ : -145);
+        lx = hx + (pose.lookX != null ? pose.lookX : -2);
+        lz = hz + (pose.lookZ != null ? pose.lookZ : -271);
+      }
+    } catch (eL) { /* */ }
+  }
+  const lookY = useSide ? 8.5 : 1.4;
   try {
     if (typeof camState !== 'undefined') {
       camState.pos.set(px, h, pz);
-      camState.look.set(lx, 8.5, lz);
+      camState.look.set(lx, lookY, lz);
       camState.fov = 50;
       camState.init = true;
     }
     if (typeof camera !== 'undefined') {
       camera.position.set(px, h, pz);
-      camera.lookAt(lx, 8.5, lz);
+      camera.lookAt(lx, lookY, lz);
       camera.updateMatrixWorld();
     }
   } catch (e2) { /* */ }
@@ -755,7 +759,7 @@ renderer.autoClear = true;
  * ShaderMaterial、鏡像矩陣及 userData.noMerge 的物件不會合併。
  * CULL：以 layers 遮罩剔除遠處物件（唔會同其他程式設定 visible 衝突）。
  * ========================================================================= */
-const CULL = { list: [], dist: 210, t: 0 };
+const CULL = { list: [], dist: 320, t: 0 };
 function cullRegister(o, extra = 0) {
   const g = o.geometry; if (!g) return;
   if (!g.boundingSphere) g.computeBoundingSphere();
@@ -4173,7 +4177,7 @@ function prepVehicle(gltf, len, tint) {
 async function loadM3Assets() {
   // 優先 CC0 廂型／SUV；Pages 無 /assets/gltf 時 loadGLTF 即拒，唔擋開局
   const safariLite = (typeof IS_SAFARI !== 'undefined' && IS_SAFARI) || (typeof LOW_MEM !== 'undefined' && LOW_MEM);
-  const opt = (n) => loadGLTF(n, safariLite ? 4000 : 6000).catch(() => Promise.reject(new Error('skip ' + n)));
+  const opt = (n) => loadGLTF(n, safariLite ? 6000 : 18000).catch(() => Promise.reject(new Error('skip ' + n)));
   // Safari：仍載細檔 police／van；重型 CC0（廂型／小巴／SUV）跳過
   const [pEu, pOld, vOld, taxi, mini] = await Promise.allSettled([
     safariLite ? Promise.reject(new Error('safariLite')) : opt(ASSET_FILES.euVan || 'gltf/delivery-van-cc0.glb'),
@@ -4451,12 +4455,19 @@ function updateVehicle(v, dt) {
   v.heading += clamp(diff, -1, 1) * Math.min(1, Math.abs(v.speed) / 6) * 2.2 * dt * Math.sign(v.speed || 1);
   const f = new THREE.Vector3(Math.sin(v.heading), 0, Math.cos(v.heading));
   v.pos.addScaledVector(f, v.speed * dt);
-  // 碰撞（三個圓）
+  // 碰撞（兩輪多圓 + 騎樓推擠，撞牆減速觸發倒車脫困）
   let blocked = false;
-  for (const off of [-1.5, 0, 1.5]) {
-    const c = new THREE.Vector3(v.pos.x + f.x * off, 0, v.pos.z + f.z * off), b = c.clone(); resolveCircle(c, 0.95, _hits);
-    if (_hits.length) { v.pos.x += c.x - b.x; v.pos.z += c.z - b.z; blocked = true; }
+  for (let pass = 0; pass < 2; pass++) {
+    for (const off of [-1.6, 0, 1.6]) {
+      const c = new THREE.Vector3(v.pos.x + f.x * off, 0, v.pos.z + f.z * off), b = c.clone(); resolveCircle(c, 0.98, _hits);
+      if (_hits.length) { v.pos.x += c.x - b.x; v.pos.z += c.z - b.z; blocked = true; }
+    }
   }
+  if (typeof NT !== 'undefined' && typeof NT.c27fPushArcade === 'function') {
+    const ar = NT.c27fPushArcade(v, false);
+    if (ar && ar.moved) blocked = true;
+  }
+  if (blocked) v.speed *= 0.35;
   // 撞玩家車
   if (state.mode === 'drive' || car.pos.distanceTo(v.pos) < 6) {
     for (const off of [2.1, 0, -2.1]) {
@@ -4471,8 +4482,8 @@ function updateVehicle(v, dt) {
     }
   }
   v.rammed -= dt;
-  // 卡住 → 倒車
-  if (Math.abs(v.speed) < 1.2 && v.reverseT <= 0 && target > 3) { v.stuckT += dt; if (v.stuckT > 1.4) { v.reverseT = 1.2; v.stuckT = 0; } } else v.stuckT = 0;
+  // 卡住 → 倒車（撞牆或低速均計時）
+  if ((blocked || Math.abs(v.speed) < 1.5) && v.reverseT <= 0 && target > 3) { v.stuckT += dt * (blocked ? 1.8 : 1); if (v.stuckT > 1.2) { v.reverseT = 1.2; v.stuckT = 0; } } else v.stuckT = 0;
   // 車與車之間互相推開
   for (const o of VEHS) if (o !== v) { const dd = v.pos.distanceTo(o.pos); if (dd < 3.2 && dd > 0.01) v.pos.addScaledVector(_npcV.copy(v.pos).sub(o.pos).normalize(), (3.2 - dd) * 0.5); }
   v.root.position.copy(v.pos); v.root.rotation.y = v.heading;
@@ -18070,18 +18081,21 @@ function kwFlyoverTileRow(parent, pts, yawHint) {
       console.warn('[kw-infra] flyover empty proto', !!proto, !!g.parent);
       return;
     }
+    const spPose = (typeof kwSpawnElbowGatePose === 'function') ? kwSpawnElbowGatePose() : null;
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i];
-      // 禁：高架直穿堆場中軸
+      // 禁：高架直穿堆場中軸或擋住開局車道
       if (Math.abs(p.x) < 28 && Math.abs(p.z) < (typeof BOUND !== 'undefined' ? BOUND.z : 280) - 10) continue;
+      if (spPose && Math.hypot(p.x - spPose.lx, p.z - spPose.lz) < 26) continue;
       const cl = proto.clone(true);
       cl.position.set(p.x, 0, p.z);
       const yaw = (p.yaw != null) ? p.yaw : (yawHint || 0);
       cl.rotation.y = yaw;
       cl.userData.kwaichung = true; cl.userData.noMerge = true;
       g.add(cl);
-      if (typeof addCollider === 'function') {
-        // 橋墩粗碰（淨空感由 mesh；碰撞矮柱）
+      if (typeof kwHubCol === 'function') {
+        kwHubCol(p.x, p.z, 1.2, span * 0.35, 5.2);
+      } else if (typeof addCollider === 'function') {
         addCollider(p.x, p.z, 1.2, span * 0.35, 5.2);
       }
     }
@@ -21502,39 +21516,58 @@ function kwApplySpawnTractorTruck() {
   const pivotY = 1.1; bodyGroup.position.y = pivotY;
   const inner = new THREE.Group(); inner.position.y = -pivotY; bodyGroup.add(inner); model.add(bodyGroup);
 
-  const cabMat = new THREE.MeshStandardMaterial({ color: 0x2a3036, roughness: 0.55, metalness: 0.35 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.7, metalness: 0.4 });
-  const contMat = new THREE.MeshStandardMaterial({ color: 0x1a4a7a, roughness: 0.65, metalness: 0.2 });
-  const contMat2 = new THREE.MeshStandardMaterial({ color: 0xb84818, roughness: 0.65, metalness: 0.18 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x1a2838, roughness: 0.2, metalness: 0.5, emissive: new THREE.Color(0.05, 0.08, 0.12), emissiveIntensity: 0.3 });
-  const yel = new THREE.MeshStandardMaterial({ color: 0xc9a000, roughness: 0.5, metalness: 0.25 });
-  const tire = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.95 });
-  const rim = new THREE.MeshStandardMaterial({ color: 0x666860, roughness: 0.4, metalness: 0.6 });
+  const cabMat = new THREE.MeshStandardMaterial({ color: 0x2a3542, roughness: 0.35, metalness: 0.55 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.7, metalness: 0.45 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd0d6de, roughness: 0.2, metalness: 0.9 });
+  const contMat = new THREE.MeshStandardMaterial({ color: 0x1a4a7a, roughness: 0.55, metalness: 0.25 });
+  const contMat2 = new THREE.MeshStandardMaterial({ color: 0xb84818, roughness: 0.55, metalness: 0.22 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x122234, roughness: 0.1, metalness: 0.85, emissive: new THREE.Color(0.04, 0.08, 0.14), emissiveIntensity: 0.3 });
+  const yel = new THREE.MeshStandardMaterial({ color: 0xd4a400, roughness: 0.45, metalness: 0.3 });
+  const tire = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.92 });
+  const rim = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.32, metalness: 0.78 });
 
-  // 拖頭駕駛室（高機）
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.35, 2.1), cabMat);
+  // 拖頭駕駛室（含車頂導流罩、側窗、後視鏡、雙排氣煙囪、進氣格柵）
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.25, 2.1), cabMat);
   cab.position.set(0, 1.55, 2.55); cab.castShadow = true; inner.add(cab);
-  const wind = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.0, 0.08), glass);
-  wind.position.set(0, 1.85, 3.62); inner.add(wind);
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 1.35), cabMat);
-  hood.position.set(0, 0.85, 4.15); inner.add(hood);
-  // 底盤
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 7.2), frameMat);
-  chassis.position.set(0, 0.55, 0.2); inner.add(chassis);
-  // 貨櫃（20ft 感）
-  const box = new THREE.Mesh(new THREE.BoxGeometry(2.45, 2.55, 6.05), contMat);
-  box.position.set(0, 2.05, -1.6); box.castShadow = true; inner.add(box);
-  for (const [ox, mat] of [[-1.24, yel], [1.24, yel]]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.5, 6.0), mat);
-    rail.position.set(ox, 2.05, -1.6); inner.add(rail);
+  const deflector = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.42, 1.5), cabMat);
+  deflector.position.set(0, 2.86, 2.35); deflector.rotation.x = 0.18; inner.add(deflector);
+  const wind = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.95, 0.08), glass);
+  wind.position.set(0, 1.92, 3.62); inner.add(wind);
+  for (const sx of [-1, 1]) {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 1.15), glass);
+    sw.position.set(sx * 1.18, 1.92, 2.82); inner.add(sw);
+    const mir = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.10), frameMat);
+    mir.position.set(sx * 1.32, 1.88, 3.45); inner.add(mir);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 2.35, 8), chromeMat);
+    stack.position.set(sx * 1.06, 2.25, 1.45); inner.add(stack);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.45, 10), chromeMat);
+    tank.rotation.x = Math.PI / 2; tank.position.set(sx * 0.92, 0.62, 0.6); inner.add(tank);
   }
-  // 第二層短櫃色塊（貨櫃車感）
-  const top = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.2, 5.8), contMat2);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 1.35), cabMat);
+  hood.position.set(0, 0.88, 4.15); hood.castShadow = true; inner.add(hood);
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.72, 0.08), chromeMat);
+  grille.position.set(0, 0.88, 4.83); inner.add(grille);
+  // 底盤
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 7.6), frameMat);
+  chassis.position.set(0, 0.55, 0.1); inner.add(chassis);
+  // 貨櫃（20ft 感＋波紋加強筋）
+  const box = new THREE.Mesh(new THREE.BoxGeometry(2.45, 2.55, 6.05), contMat);
+  box.position.set(0, 2.05, -1.6); box.castShadow = true; box.receiveShadow = true; inner.add(box);
+  for (let rz = -4.3; rz <= 1.2; rz += 0.68) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(2.50, 2.42, 0.10), contMat);
+    rib.position.set(0, 2.05, rz); inner.add(rib);
+  }
+  for (const [ox, mat] of [[-1.26, yel], [1.26, yel]]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 6.02), mat);
+    rail.position.set(ox, 0.86, -1.6); inner.add(rail);
+  }
+  // 頂部加強框
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.18, 5.95), contMat2);
   top.position.set(0, 3.4, -1.6); inner.add(top);
   // 保險槓黃黑
   for (let i = 0; i < 5; i++) {
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 0.12), (i % 2) ? yel : frameMat);
-    stripe.position.set(-0.8 + i * 0.4, 0.55, 4.85); inner.add(stripe);
+    stripe.position.set(-0.8 + i * 0.4, 0.55, 4.86); inner.add(stripe);
   }
 
   // 輪
@@ -26738,7 +26771,7 @@ Object.assign(window, { loadVehicle, load_vehicle, loadRealisticCar, loadRealist
         if (DAY27C.on && !DAY27C._shadowSet) {
           DAY27C._shadowSet = true;
           const sz = C27D_LITE ? 512 : 1024, c = sun.shadow.camera;
-          sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+          sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; renderer.shadowMap.needsUpdate = true; }
           c.left = -60; c.right = 60; c.top = 60; c.bottom = -60; c.updateProjectionMatrix();
           sun.shadow.bias = -0.0004;
         }
