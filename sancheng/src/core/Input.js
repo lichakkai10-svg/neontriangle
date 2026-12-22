@@ -6,7 +6,9 @@ const KEY_MAP = {
   KeyA: "left", ArrowLeft: "left",
   KeyD: "right", ArrowRight: "right",
   Space: "brake",
-  KeyE: "interact", KeyF: "interact",
+  KeyE: "interact", KeyF: "use",
+  ShiftLeft: "boost", ShiftRight: "boost",
+  KeyJ: "fire",
   KeyP: "pause", Escape: "pause",
   F3: "debug", Backquote: "debug",
 };
@@ -32,6 +34,8 @@ export class InputManager {
     window.addEventListener("keyup", (e) => this._key(e, false));
     window.addEventListener("blur", () => this.reset());
 
+    this.mouseFire = false;
+    this._bindMouse();
     this._bindTouch();
     this._blockGestures();
   }
@@ -39,6 +43,7 @@ export class InputManager {
   reset() {
     this.keys.clear();
     this.touchHeld.clear();
+    this.mouseFire = false;
     this._joyEnd();
   }
 
@@ -66,6 +71,7 @@ export class InputManager {
   }
 
   held(action) {
+    if (action === "fire" && this.mouseFire) return true;
     return this._keyHeld(action) || this.touchHeld.has(action);
   }
 
@@ -85,6 +91,16 @@ export class InputManager {
   get axisY() {
     const k = (this._keyHeld("up") ? 1 : 0) - (this._keyHeld("down") ? 1 : 0);
     return Math.max(-1, Math.min(1, k + this.joy.y));
+  }
+
+  _bindMouse() {
+    const canvas = document.getElementById("game-canvas");
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button === 0) this.mouseFire = true;
+    });
+    window.addEventListener("pointerup", (e) => {
+      if (e.pointerType === "mouse") this.mouseFire = false;
+    });
   }
 
   // ---------- 觸控 ----------

@@ -55,7 +55,7 @@ html, body {
   font-size: 22px; font-weight: 700; text-shadow: 0 0 8px #0ff;
 }
 #debug-panel {
-  position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 8px 10px;
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px; margin: 0; padding: 8px 10px;
   font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #7dffb0;
   background: rgba(0, 0, 0, .65); border-radius: 6px; white-space: pre;
 }
@@ -68,7 +68,8 @@ html, body {
 }
 body[data-state="menu"]   .screen[data-for="menu"],
 body[data-state="paused"] .screen[data-for="paused"],
-body[data-state="result"] .screen[data-for="result"] { display: flex; pointer-events: auto; }
+body[data-state="result"] .screen[data-for="result"],
+body[data-state="shop"]   .screen[data-for="shop"] { display: flex; pointer-events: auto; }
 
 .screen h1 {
   margin: 0; font-size: clamp(36px, 9vw, 72px); letter-spacing: .15em;
@@ -88,7 +89,12 @@ body[data-state="result"] .screen[data-for="result"] { display: flex; pointer-ev
 /* 僅在遊玩中顯示 HUD / 觸控 */
 body:not([data-state="playing"]) #hud-prompt,
 body:not([data-state="playing"]) #hud-speed,
-body:not([data-state="playing"]) #hud-top { display: none; }
+body:not([data-state="playing"]) #hud-top,
+body:not([data-state="playing"]):not([data-state="paused"]) #minimap,
+body:not([data-state="playing"]) #hud-right,
+body:not([data-state="playing"]) #mission-box,
+body:not([data-state="playing"]) #toasts,
+body:not([data-state="playing"]) #hold-bar { display: none; }
 body:not([data-state="playing"]) #touch { display: none; }
 
 /* 觸控搖桿與按鈕 */
@@ -113,3 +119,63 @@ body:not([data-state="playing"]) #touch { display: none; }
 }
 .tbtn.small { width: 52px; height: 52px; font-size: 13px; background: rgba(0,0,0,.4); border-color: rgba(255,255,255,.5); }
 .tbtn.active { background: rgba(255, 45, 149, .8); }
+
+/* ===== P2：GTA 式 HUD ===== */
+#minimap {
+  position: absolute; left: 14px; top: calc(max(12px, env(safe-area-inset-top)) + 44px);
+  width: 160px; height: 160px; border-radius: 50%;
+  border: 3px solid rgba(0, 255, 220, .5); box-shadow: 0 0 14px rgba(0, 255, 220, .3);
+  background: #10141c;
+}
+#hud-right {
+  position: absolute; right: max(14px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top));
+  width: 190px; display: flex; flex-direction: column; gap: 5px; text-align: right;
+}
+#hud-money { font-size: 24px; font-weight: 800; color: #8dff8d; text-shadow: 0 0 8px rgba(0,0,0,.8); }
+#hud-stars { font-size: 22px; letter-spacing: 2px; min-height: 26px; color: #444; text-shadow: 0 0 6px #000; }
+#hud-stars b { color: #ffd54a; text-shadow: 0 0 8px #ff9f1a; }
+#hud-stars b.flash { animation: flash .5s steps(2) infinite; }
+@keyframes flash { 50% { color: #ff3b3b; } }
+.bar { display: flex; align-items: center; gap: 6px; font-size: 11px; justify-content: flex-end; }
+.bar span { width: 32px; opacity: .8; text-align: right; }
+.bar i { display: block; width: 120px; height: 9px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.35); position: relative; border-radius: 5px; overflow: hidden; }
+.bar i::after { content: ""; position: absolute; inset: 0; width: var(--v, 100%); background: var(--c, #4dff88); transition: width .15s; }
+#bar-hp { --c: #ff4d6a; } #bar-stamina { --c: #4dd2ff; } #bar-fuel { --c: #ffd54a; } #bar-nos { --c: #b06bff; } #bar-car { --c: #9ee05c; }
+#hud-speed { font-size: 22px; font-weight: 700; text-shadow: 0 0 8px #0ff; position: static; }
+#hud-speed small { font-size: 12px; opacity: .8; }
+
+#mission-box {
+  position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%);
+  min-width: 260px; max-width: 44vw; padding: 8px 14px; text-align: center;
+  background: rgba(10,14,30,.7); border: 1px solid #ffd54a; border-radius: 8px;
+}
+#mission-title { color: #ffd54a; font-weight: 700; font-size: 13px; }
+#mission-text { font-size: 14px; margin-top: 2px; }
+#mission-timer { font-size: 18px; font-weight: 800; color: #ff7a7a; }
+
+#toasts { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.toast { padding: 6px 14px; border-radius: 6px; background: rgba(0,0,0,.7); border-left: 4px solid #0ff; font-size: 14px; animation: toast 3.2s forwards; }
+.toast.good { border-color: #8dff8d; } .toast.bad { border-color: #ff5b5b; } .toast.gold { border-color: #ffd54a; }
+@keyframes toast { 0% { opacity: 0; transform: translateY(-8px); } 8%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+#hold-bar { position: absolute; left: 50%; bottom: 30%; width: 220px; height: 12px; transform: translateX(-50%); border: 1px solid #fff; border-radius: 6px; overflow: hidden; background: rgba(0,0,0,.6); }
+#hold-bar i { display: block; height: 100%; width: 0; background: #ffd54a; }
+#banner { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(48px, 14vw, 120px); font-weight: 900; letter-spacing: .1em; color: #c62828; text-shadow: 0 0 20px #000; background: rgba(0,0,0,.35); }
+#banner.busted { color: #3d7bff; }
+
+#stats-panel { display: grid; grid-template-columns: auto 140px auto; gap: 6px 10px; align-items: center; text-align: left; font-size: 14px; }
+#stats-panel .meter { height: 8px; background: rgba(255,255,255,.15); border-radius: 4px; overflow: hidden; }
+#stats-panel .meter i { display: block; height: 100%; background: linear-gradient(90deg, #ff2d95, #7a2dff); }
+
+#shop-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; width: min(760px, 92vw); max-height: 56vh; overflow: auto; touch-action: pan-y; }
+.shop-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; background: rgba(255,255,255,.06); text-align: left; font-size: 14px; }
+.shop-item button { padding: 6px 12px; border: 0; border-radius: 6px; background: #ff2d95; color: #fff; cursor: pointer; }
+.shop-item button:disabled { background: #444; color: #999; cursor: default; }
+.shop-item small { display: block; opacity: .65; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle; margin-right: 4px; border: 1px solid #fff; }
+
+#mission-meta { text-align: left; font-size: 13px; line-height: 1.6; max-width: 90vw; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; padding: 10px 14px; background: rgba(255,255,255,.05); }
+#mission-meta b { color: #ffd54a; }
+#touch-buttons { grid-template-columns: auto auto auto; }
+.tbtn { width: 66px; height: 66px; font-size: 13px; }
+.tbtn.small { width: 44px; height: 44px; }

@@ -5,12 +5,14 @@ export const GameState = Object.freeze({
   PLAYING: "playing",
   PAUSED: "paused",
   RESULT: "result", // 任務結算
+  SHOP: "shop", // 車房改裝
 });
 
 /** 允許的狀態轉換表 */
 const TRANSITIONS = {
   [GameState.MENU]: [GameState.PLAYING],
-  [GameState.PLAYING]: [GameState.PAUSED, GameState.RESULT, GameState.MENU],
+  [GameState.PLAYING]: [GameState.PAUSED, GameState.RESULT, GameState.MENU, GameState.SHOP],
+  [GameState.SHOP]: [GameState.PLAYING, GameState.PAUSED],
   [GameState.PAUSED]: [GameState.PLAYING, GameState.RESULT, GameState.MENU],
   [GameState.RESULT]: [GameState.MENU, GameState.PLAYING],
 };

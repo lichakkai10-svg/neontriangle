@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { reservedBlocks } from "../data/places.js";
 
 /** 可重現的偽隨機數 (mulberry32) */
 export function rng(seed) {
@@ -13,14 +14,18 @@ export function rng(seed) {
 }
 
 export const WORLD_HALF = 240; // 地圖半邊長（公尺）
-const BLOCK = 60;
-const ROAD = 14;
+export const BLOCK = 60;
+export const ROAD = 14;
+/** 吸附到最近的道路中線座標 */
+export const snapRoad = (v) => Math.max(-WORLD_HALF, Math.min(WORLD_HALF, Math.round((v + WORLD_HALF) / BLOCK) * BLOCK - WORLD_HALF));
+/** 是否靠左行駛（港澳靠左、台灣靠右） */
+export const leftHandAt = (x) => x < 80;
 
 /** 依 X 座標切成三個佔位區域（後續階段會換成真實地圖分區） */
 export const DISTRICTS = [
-  { id: "hk", name: "香港 · 九龍", maxX: -80, color: 0xff3d9a },
-  { id: "mo", name: "澳門 · 路氹", maxX: 80, color: 0xffc23d },
-  { id: "tw", name: "台灣 · 台北", maxX: Infinity, color: 0x3dd6ff },
+  { id: "hk", name: "香港 · 九龍", maxX: -80, color: 0xff3d9a, gang: "東星" },
+  { id: "mo", name: "澳門 · 路氹", maxX: 80, color: 0xffc23d, gang: "疊碼仔" },
+  { id: "tw", name: "台灣 · 台北", maxX: Infinity, color: 0x3dd6ff, gang: "角頭" },
 ];
 export const districtAt = (x) => DISTRICTS.find((d) => x < d.maxX);
 
@@ -47,6 +52,7 @@ export class World {
     scene.add(this.group);
     /** @type {{minX:number,maxX:number,minZ:number,maxZ:number}[]} */
     this.colliders = [];
+    this.reserved = reservedBlocks();
     this._buildGround();
     this._buildCity();
   }
@@ -108,22 +114,23 @@ export class World {
       for (let bz = 0; bz < blocks; bz++) {
         const cx = -WORLD_HALF + bx * BLOCK + BLOCK / 2;
         const cz = -WORLD_HALF + bz * BLOCK + BLOCK / 2;
-        const lot = (BLOCK - ROAD) / 2 - 1; // 每個街區分成 2x2 地塊
+        const lot = (BLOCK - ROAD) / 2 - 1; // 每個街區分成 2x2 地塊（22m）
         const district = districtAt(cx);
+        if (this.reserved.some(([rx, rz]) => rx === cx && rz === cz)) continue; // 地點用地
         for (let sx = -1; sx <= 1; sx += 2) {
           for (let sz = -1; sz <= 1; sz += 2) {
             if (rand() < 0.12) continue; // 留一些空地
             const w = lot * (0.6 + rand() * 0.35);
             const d = lot * (0.6 + rand() * 0.35);
             const h = 8 + rand() * rand() * 70;
-            const x = cx + sx * (ROAD / 2 + lot / 2 + 0.5);
-            const z = cz + sz * (ROAD / 2 + lot / 2 + 0.5);
+            const x = cx + sx * ((BLOCK - ROAD) / 4); // 街區內縮（道路在街區邊緣）
+            const z = cz + sz * ((BLOCK - ROAD) / 4);
             m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d));
             mesh.setMatrixAt(count, m);
             col.setHex(district.color).lerp(new THREE.Color(0x8a93a6), 0.55 + rand() * 0.35);
             col.multiplyScalar(0.7 + rand() * 0.4);
             mesh.setColorAt(count, col);
-            this.colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+            this.colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h });
             count++;
           }
         }
@@ -133,6 +140,16 @@ export class World {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.instanceColor.needsUpdate = true;
     this.group.add(mesh);
+  }
+
+  /** 空中載具：只有高度低於建築才算撞到 */
+  hitsBuilding(pos, radius, y) {
+    for (const b of this.colliders) {
+      if (y >= b.h) continue;
+      if (pos.x < b.minX - radius || pos.x > b.maxX + radius || pos.z < b.minZ - radius || pos.z > b.maxZ + radius) continue;
+      return true;
+    }
+    return false;
   }
 
   /** 圓形 vs AABB 推出；回傳是否發生碰撞 */

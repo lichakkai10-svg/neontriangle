@@ -4,6 +4,7 @@ import * as THREE from "three";
 const PRESETS = {
   walk:  { distance: 5.5,  height: 2.6, lookHeight: 1.4, fov: 60, lag: 8 },
   drive: { distance: 10.0, height: 4.2, lookHeight: 1.2, fov: 68, lag: 5 },
+  fly:   { distance: 18.0, height: 6.0, lookHeight: 2.0, fov: 72, lag: 4 },
 };
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt); // 與幀率無關的 Lerp 係數
@@ -53,6 +54,7 @@ export class CameraRig {
       this.look.lerp(lookGoal, damp(this.cur.lag * 1.5, dt));
     }
 
+    if (this.pos.y < 1.2) this.pos.y = 1.2; // 攝影機不入地
     this.camera.position.copy(this.pos);
     this.camera.lookAt(this.look);
 

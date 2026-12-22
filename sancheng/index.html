@@ -6,6 +6,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>三城風雲：港澳台開放世界</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="./styles/style.css" />
   <!--
     Three.js 載入方式（二選一）：
@@ -26,8 +27,30 @@
       <div id="hud-district">香港 · 九龍</div>
       <div id="hud-mode">步行</div>
     </div>
+
+    <canvas id="minimap" width="320" height="320"></canvas>
+
+    <div id="hud-right">
+      <div id="hud-money">HK$0</div>
+      <div id="hud-stars"></div>
+      <div class="bar"><span>HP</span><i id="bar-hp"></i></div>
+      <div class="bar" id="row-stamina"><span>體力</span><i id="bar-stamina"></i></div>
+      <div class="bar" id="row-fuel" hidden><span>油量</span><i id="bar-fuel"></i></div>
+      <div class="bar" id="row-nos" hidden><span>氮氣</span><i id="bar-nos"></i></div>
+      <div class="bar" id="row-car" hidden><span>車況</span><i id="bar-car"></i></div>
+      <div id="hud-speed" hidden><span id="hud-speed-val">0</span> km/h <small id="hud-alt"></small></div>
+    </div>
+
+    <div id="mission-box" hidden>
+      <div id="mission-title"></div>
+      <div id="mission-text"></div>
+      <div id="mission-timer"></div>
+    </div>
+
+    <div id="toasts"></div>
     <div id="hud-prompt" hidden></div>
-    <div id="hud-speed" hidden><span id="hud-speed-val">0</span> km/h</div>
+    <div id="hold-bar" hidden><i></i></div>
+    <div id="banner" hidden></div>
     <pre id="debug-panel" hidden></pre>
   </div>
 
@@ -35,7 +58,10 @@
   <div id="touch" class="layer" hidden>
     <div id="joy-zone"><div id="joy-base"><div id="joy-knob"></div></div></div>
     <div id="touch-buttons">
-      <button class="tbtn" data-action="interact">上/下車</button>
+      <button class="tbtn" data-action="fire">射擊</button>
+      <button class="tbtn" data-action="interact">上下車</button>
+      <button class="tbtn" data-action="use">長按</button>
+      <button class="tbtn" data-action="boost">加速</button>
       <button class="tbtn" data-action="brake">煞車</button>
       <button class="tbtn small" data-action="pause">⏸</button>
       <button class="tbtn small" data-action="debug">FPS</button>
@@ -46,21 +72,30 @@
   <section id="screen-menu" class="screen layer" data-for="menu">
     <h1>三城風雲</h1>
     <h2>港 · 澳 · 台 開放世界</h2>
-    <button id="btn-start" class="btn">開始遊戲</button>
-    <p class="hint">WASD／方向鍵 移動 · E 上下車 · Space 煞車 · P 暫停 · F3 除錯</p>
+    <button id="btn-continue" class="btn" hidden>繼續遊戲</button>
+    <button id="btn-start" class="btn">新遊戲</button>
+    <p class="hint">WASD／方向鍵 移動 · Shift 衝刺／氮氣 · Space 煞車／直升機上升 · E 上下車／互動 · F 長按(入油/噴漆/接收) · J 或滑鼠 射擊 · P 暫停 · F3 除錯</p>
   </section>
 
   <section id="screen-pause" class="screen layer" data-for="paused">
     <h1>暫停</h1>
+    <div id="stats-panel"></div>
     <button id="btn-resume" class="btn">繼續</button>
-    <button id="btn-result" class="btn secondary">測試任務結算</button>
-    <button id="btn-quit" class="btn secondary">回主選單</button>
+    <button id="btn-quit" class="btn secondary">存檔並回主選單</button>
+  </section>
+
+  <section id="screen-shop" class="screen layer" data-for="shop">
+    <h1>夜狼車房</h1>
+    <div id="shop-money"></div>
+    <div id="shop-list"></div>
+    <button id="btn-shop-close" class="btn secondary">離開</button>
   </section>
 
   <section id="screen-result" class="screen layer" data-for="result">
-    <h1>任務結算</h1>
-    <p id="result-text">（任務系統將於後續階段實作）</p>
-    <button id="btn-result-ok" class="btn">返回主選單</button>
+    <h1 id="result-title">搞掂</h1>
+    <div id="mission-meta"></div>
+    <p id="result-text"></p>
+    <button id="btn-result-ok" class="btn">繼續</button>
   </section>
 
   <script type="module" src="./src/main.js"></script>
