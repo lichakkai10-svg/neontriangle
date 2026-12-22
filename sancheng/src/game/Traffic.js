@@ -24,7 +24,10 @@ export class Traffic {
   }
 
   _spawn(playerPos) {
-    const car = new Car({ color: pick(COLORS), kind: "civ" });
+    const r = Math.random();
+    const kind = r < 0.28 ? "taxi" : r < 0.42 ? "minibus" : r < 0.56 ? "suv" : "civ";
+    const color = kind === "taxi" ? 0xc21e28 : kind === "minibus" ? 0xf2eedc : pick(COLORS);
+    const car = new Car({ color, kind });
     car.ctrl = makeCtrl();
     car.speedCap = rand(11, 16);
     const st = { axis: Math.random() < 0.5 ? "z" : "x", dir: Math.random() < 0.5 ? 1 : -1, line: 0, along: 0, decided: null, nav: {}, born: 0 };

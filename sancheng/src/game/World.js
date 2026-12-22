@@ -1,5 +1,8 @@
 import * as THREE from "three";
 import { reservedBlocks } from "../data/places.js";
+import { asphaltTex } from "../models/Textures.js";
+import { buildCityBuildings } from "../models/Buildings.js";
+import { buildInfrastructure } from "../models/Infrastructure.js";
 
 /** 可重現的偽隨機數 (mulberry32) */
 export function rng(seed) {
@@ -21,7 +24,7 @@ export const snapRoad = (v) => Math.max(-WORLD_HALF, Math.min(WORLD_HALF, Math.r
 /** 是否靠左行駛（港澳靠左、台灣靠右） */
 export const leftHandAt = (x) => x < 80;
 
-/** 依 X 座標切成三個佔位區域（後續階段會換成真實地圖分區） */
+/** 依 X 座標切成三個區域 */
 export const DISTRICTS = [
   { id: "hk", name: "香港 · 九龍", maxX: -80, color: 0xff3d9a, gang: "東星" },
   { id: "mo", name: "澳門 · 路氹", maxX: 80, color: 0xffc23d, gang: "疊碼仔" },
@@ -29,48 +32,40 @@ export const DISTRICTS = [
 ];
 export const districtAt = (x) => DISTRICTS.find((d) => x < d.maxX);
 
-function gridTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d");
-  g.fillStyle = "#2b2f38";
-  g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "rgba(255,255,255,.08)";
-  g.lineWidth = 2;
-  g.strokeRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
-/** 階段一測試世界：地面、道路、實例化建築（極少 draw call）、障礙碰撞盒。 */
+/** 港澳台開放世界：柏油路網、都市基建、三地精細建築群與障礙碰撞盒。 */
 export class World {
   constructor(scene) {
     this.group = new THREE.Group();
     scene.add(this.group);
-    /** @type {{minX:number,maxX:number,minZ:number,maxZ:number}[]} */
+    /** @type {{minX:number,maxX:number,minZ:number,maxZ:number,h:number}[]} */
     this.colliders = [];
     this.reserved = reservedBlocks();
     this._buildGround();
     this._buildCity();
+    this.group.add(
+      buildInfrastructure({
+        worldHalf: WORLD_HALF,
+        block: BLOCK,
+        road: ROAD,
+        reserved: this.reserved,
+      }),
+    );
   }
 
   _buildGround() {
-    const size = WORLD_HALF * 2 + 200;
-    const tex = gridTexture();
-    tex.repeat.set(size / 10, size / 10);
+    const size = WORLD_HALF * 2 + 240;
+    const tex = asphaltTex();
+    tex.repeat.set(size / 14, size / 14);
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0.05 }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.group.add(ground);
 
-    // 道路（深色）與中線：以 InstancedMesh 一次畫完
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1b1d23, roughness: 1 });
+    // 道路深色瀝青層與雙黃／白虛中線：InstancedMesh 一次畫完
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1b1e25, roughness: 0.85, metalness: 0.08 });
     const lineMat = new THREE.MeshBasicMaterial({ color: 0xf2d35e });
     const n = Math.floor((WORLD_HALF * 2) / BLOCK) + 1;
     const roads = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.04, 1), roadMat, n * 2);
@@ -82,64 +77,49 @@ export class World {
       // 沿 Z 軸的路（固定 x）
       m.compose(new THREE.Vector3(c, 0.02, 0), new THREE.Quaternion(), new THREE.Vector3(ROAD, 1, WORLD_HALF * 2 + ROAD));
       roads.setMatrixAt(i, m);
-      m.compose(new THREE.Vector3(c, 0.045, 0), new THREE.Quaternion(), new THREE.Vector3(0.3, 1, WORLD_HALF * 2 + ROAD));
+      m.compose(new THREE.Vector3(c, 0.045, 0), new THREE.Quaternion(), new THREE.Vector3(0.28, 1, WORLD_HALF * 2 + ROAD));
       lines.setMatrixAt(i, m);
       i++;
       // 沿 X 軸的路（固定 z）
       m.compose(new THREE.Vector3(0, 0.02, c), new THREE.Quaternion(), new THREE.Vector3(WORLD_HALF * 2 + ROAD, 1, ROAD));
       roads.setMatrixAt(i, m);
-      m.compose(new THREE.Vector3(0, 0.045, c), new THREE.Quaternion(), new THREE.Vector3(WORLD_HALF * 2 + ROAD, 1, 0.3));
+      m.compose(new THREE.Vector3(0, 0.045, c), new THREE.Quaternion(), new THREE.Vector3(WORLD_HALF * 2 + ROAD, 1, 0.28));
       lines.setMatrixAt(i, m);
       i++;
     }
     roads.receiveShadow = true;
+    roads.instanceMatrix.needsUpdate = true;
+    lines.instanceMatrix.needsUpdate = true;
     this.group.add(roads, lines);
   }
 
   _buildCity() {
     const rand = rng(20261222);
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    geo.translate(0, 0.5, 0); // 底部對齊地面，scale.y 即高度
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.1 });
     const blocks = Math.floor((WORLD_HALF * 2) / BLOCK);
-    const maxCount = blocks * blocks * 4;
-    const mesh = new THREE.InstancedMesh(geo, mat, maxCount);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-
-    const m = new THREE.Matrix4();
-    const col = new THREE.Color();
-    let count = 0;
+    const lots = [];
     for (let bx = 0; bx < blocks; bx++) {
       for (let bz = 0; bz < blocks; bz++) {
         const cx = -WORLD_HALF + bx * BLOCK + BLOCK / 2;
         const cz = -WORLD_HALF + bz * BLOCK + BLOCK / 2;
-        const lot = (BLOCK - ROAD) / 2 - 1; // 每個街區分成 2x2 地塊（22m）
+        const lot = (BLOCK - ROAD) / 2 - 2.4; // 留出行人路邊距
         const district = districtAt(cx);
         if (this.reserved.some(([rx, rz]) => rx === cx && rz === cz)) continue; // 地點用地
         for (let sx = -1; sx <= 1; sx += 2) {
           for (let sz = -1; sz <= 1; sz += 2) {
-            if (rand() < 0.12) continue; // 留一些空地
-            const w = lot * (0.6 + rand() * 0.35);
-            const d = lot * (0.6 + rand() * 0.35);
-            const h = 8 + rand() * rand() * 70;
-            const x = cx + sx * ((BLOCK - ROAD) / 4); // 街區內縮（道路在街區邊緣）
-            const z = cz + sz * ((BLOCK - ROAD) / 4);
-            m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d));
-            mesh.setMatrixAt(count, m);
-            col.setHex(district.color).lerp(new THREE.Color(0x8a93a6), 0.55 + rand() * 0.35);
-            col.multiplyScalar(0.7 + rand() * 0.4);
-            mesh.setColorAt(count, col);
-            this.colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h });
-            count++;
+            if (rand() < 0.12) continue;
+            const w = lot * (0.66 + rand() * 0.28);
+            const d = lot * (0.66 + rand() * 0.28);
+            // 港澳台建築高度分佈差異：香港高密摩天樓、澳門中低葡式、台灣中高大樓
+            const baseH = district.id === "hk" ? 14 + rand() * rand() * 68 : district.id === "mo" ? 10 + rand() * 26 : 12 + rand() * 44;
+            const x = cx + sx * ((BLOCK - ROAD) / 4 - 0.6);
+            const z = cz + sz * ((BLOCK - ROAD) / 4 - 0.6);
+            lots.push({ x, z, w, d, h: baseH, district: district.id, seed: rand() });
+            this.colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h: baseH });
           }
         }
       }
     }
-    mesh.count = count;
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.needsUpdate = true;
-    this.group.add(mesh);
+    this.group.add(buildCityBuildings(lots));
   }
 
   /** 空中載具：只有高度低於建築才算撞到 */
@@ -172,7 +152,6 @@ export class World {
         pos.x = cx + (dx / d) * radius;
         pos.z = cz + (dz / d) * radius;
       } else {
-        // 圓心在盒內：沿最近邊推出
         const l = pos.x - b.minX, r = b.maxX - pos.x, t = pos.z - b.minZ, bt = b.maxZ - pos.z;
         const min = Math.min(l, r, t, bt);
         if (min === l) pos.x = b.minX - radius;

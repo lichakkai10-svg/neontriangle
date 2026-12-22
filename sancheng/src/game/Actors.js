@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildCarMesh } from "../models/Vehicles.js";
 
 const IDLE = { axisX: 0, axisY: 0, held: () => false };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -52,13 +53,28 @@ export class Player extends Actor {
     this.stamina = 5;
     this.exhausted = false;
     this.sprinting = false;
-    const mat = new THREE.MeshStandardMaterial({ color: 0xff2d95, roughness: 0.5 });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.0, 4, 10), mat);
-    body.position.y = 0.9;
-    body.castShadow = true;
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.35), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-    nose.position.set(0, 1.3, 0.4); // 標示面向
-    this.group.add(body, nose);
+    // 較精細嘅人體比例（外套、褲、頭、髮）
+    const jacket = new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.65 });
+    const jeans = new THREE.MeshStandardMaterial({ color: 0x2a3b55, roughness: 0.8 });
+    const skin = new THREE.MeshStandardMaterial({ color: 0xe3b896, roughness: 0.6 });
+    const hair = new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.8 });
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.28), jacket);
+    torso.position.y = 1.12;
+    torso.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), skin);
+    head.position.y = 1.62;
+    head.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
+    cap.position.y = 1.64;
+    for (const sx of [-0.14, 0.14]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.78, 0.20), jeans);
+      leg.position.set(sx, 0.42, 0);
+      leg.castShadow = true;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.56, 0.16), jacket);
+      arm.position.set(sx * 2.4, 1.10, 0);
+      this.group.add(leg, arm);
+    }
+    this.group.add(torso, head, cap);
   }
 
   maxStamina(stats) {
@@ -104,6 +120,8 @@ export class Player extends Actor {
 const KIND = {
   sedan: { max: 38, accel: 16, hp: 100 }, // 夜狼 R34
   civ: { max: 30, accel: 12, hp: 70 },
+  taxi: { max: 32, accel: 13, hp: 80 },   // 紅冠的士
+  minibus: { max: 34, accel: 13, hp: 110 }, // 紅獸小巴
   police: { max: 41, accel: 18, hp: 120 },
   suv: { max: 39, accel: 17, hp: 160 },
 };
@@ -129,38 +147,12 @@ export class Car extends Actor {
     this.wrecked = false;
     this.paint = color;
 
-    this.bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.5 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 4.2), this.bodyMat);
-    body.position.y = 0.7;
-    const cabin = new THREE.Mesh(
-      new THREE.BoxGeometry(1.7, 0.6, 2.0),
-      new THREE.MeshStandardMaterial({ color: 0x10202a, roughness: 0.15, metalness: 0.8 }),
-    );
-    cabin.position.set(0, 1.3, -0.2);
-    const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.3, 14);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
-    for (const [x, z] of [[-1, 1.3], [1, 1.3], [-1, -1.3], [1, -1.3]]) {
-      const w = new THREE.Mesh(wheelGeo, wheelMat);
-      w.position.set(x, 0.38, z);
-      this.group.add(w);
-    }
-    const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff6c0 });
-    for (const x of [-0.7, 0.7]) {
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1), lampMat);
-      l.position.set(x, 0.8, 2.12);
-      this.group.add(l);
-    }
-    body.castShadow = cabin.castShadow = true;
-    this.group.add(body, cabin);
-
-    if (kind === "police") {
-      this.lightR = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.35), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
-      this.lightB = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.35), new THREE.MeshBasicMaterial({ color: 0x2255ff }));
-      this.lightR.position.set(-0.45, 1.7, -0.2);
-      this.lightB.position.set(0.45, 1.7, -0.2);
-      this.group.add(this.lightR, this.lightB);
-    }
+    const built = buildCarMesh(kind, color);
+    this.group.add(built.group);
+    this.bodyMat = built.bodyMat;
+    this.lightR = built.lightR;
+    this.lightB = built.lightB;
+    this.wheels = built.wheels;
   }
 
   setPaint(hex) {

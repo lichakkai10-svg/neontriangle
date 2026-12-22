@@ -347,7 +347,14 @@ function interactions(dt) {
   // ---- 步行
   const nearVeh = fleet.nearest(player.position, 7, (v) => !v.occupied && !v.crashed && !v.wrecked && (v.type === "air" ? true : Math.hypot(v.position.x - player.position.x, v.position.z - player.position.z) < 4.6));
   if (nearVeh) {
-    const name = nearVeh.type === "air" ? (nearVeh.kind === "heli" ? "海鷹直升機" : "雲雀小飛機") : nearVeh.kind === "police" ? "警車" : nearVeh.kind === "civ" ? "路邊嘅車（搶車）" : nearVeh.kind === "suv" ? "黑色 SUV" : "夜狼 R34";
+    const name = nearVeh.type === "air"
+      ? (nearVeh.kind === "heli" ? "海鷹直升機" : "雲雀小飛機")
+      : nearVeh.kind === "police" ? "警車"
+      : nearVeh.kind === "taxi" ? "紅冠的士"
+      : nearVeh.kind === "minibus" ? "紅獸小巴"
+      : nearVeh.kind === "civ" ? "民用房車（搶車）"
+      : nearVeh.kind === "suv" ? "黑色 SUV"
+      : "夜狼 R34";
     prompt = `${key("E", "上下車")} 駕駛 ${name}`;
     if (tapE) enter(nearVeh);
     return;
