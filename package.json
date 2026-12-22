@@ -1,0 +1,10 @@
+{
+  "name": "neontriangle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "霓虹三角 Neon Triangle — M1–M10 合輯 + M1c",
+  "scripts": {
+    "start": "npx -y serve -l 3000 .",
+    "dev": "npx -y serve -l 3000 ."
+  }
+}
