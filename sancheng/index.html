@@ -8,14 +8,14 @@
   <title>三城風雲：港澳台開放世界</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="./styles/style.css" />
-  <!--
-    Three.js 載入方式（二選一）：
-    1) 本倉庫內建 vendor（預設，離線可用）
-    2) CodeSandbox / 獨立部署：改用 CDN，例如
-       "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js"
-  -->
+  <!-- 使用 jsDelivr CDN，令 sancheng/ 可直接喺 CodeSandbox 或任何靜態空間獨立運行 -->
   <script type="importmap">
-    { "imports": { "three": "../vendor/three@0.186.1/build/three.module.js" } }
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+      }
+    }
   </script>
 </head>
 <body data-state="boot">

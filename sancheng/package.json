@@ -1,0 +1,10 @@
+{
+  "name": "sancheng-neontriangle",
+  "version": "0.2.0",
+  "private": true,
+  "description": "三城風雲 × 霓虹三角 — 港澳台開放世界 3D 網頁遊戲",
+  "scripts": {
+    "start": "npx -y serve -l 3000 .",
+    "dev": "npx -y serve -l 3000 ."
+  }
+}

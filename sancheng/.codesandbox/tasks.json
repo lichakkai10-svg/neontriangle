@@ -1,0 +1,13 @@
+{
+  "setupTasks": [],
+  "tasks": {
+    "start": {
+      "name": "Start Game Server",
+      "command": "npm run start",
+      "runAtStart": true,
+      "preview": {
+        "port": 3000
+      }
+    }
+  }
+}

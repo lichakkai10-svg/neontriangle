@@ -1,6 +1,9 @@
 # 三城風雲 × 霓虹三角（P2：GTA 核心系統垂直切片）
 
-Three.js + 原生 ES Modules，無需建置。於倉庫根目錄執行 `python3 -m http.server 8080`，開啟 `/sancheng/index.html`（加 `?cheat=1` 可啟用測試快捷鍵）。
+Three.js（jsDelivr CDN）+ 原生 ES Modules，**零建置、100% 獨立資料夾**，可直接喺 CodeSandbox 或任何靜態伺服器運行。
+
+- **CodeSandbox 一鍵開啟**：`https://codesandbox.io/s/github/lichakkai10-svg/neontriangle/tree/sancheng-phase2/sancheng`
+- **本機運行**：於 `sancheng/` 目錄執行 `npm start`（或 `python3 -m http.server 8080`），開啟 `index.html`（加 `?cheat=1` 可啟用測試快捷鍵）。
 
 完整整合藍圖見 [`docs/MASTER_PLAN.md`](./docs/MASTER_PLAN.md)。
 
